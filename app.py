@@ -228,3 +228,4 @@ elif sub_page == "📝 挑戰單字小測驗":
         submit_btn = st.form_submit_button("🎯 提交答案", use_container_width=True)
 
     if submit_btn and user_ans == correct_ans:
+        pass
