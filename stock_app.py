@@ -30,7 +30,7 @@ COLUMNS = [
 def calc_metrics(cash: float, m_00631l: float, m_others: float) -> dict:
   stock_mv = m_00631l + m_others
   total_assets = cash + stock_mv
-  # 現金佔比 / 現金水位 = 現金 / 全部資產
+  # 現金/全部資產
   cash_ratio = (cash / total_assets) if total_assets > 0 else 0.0
   cash_ratio_pct = cash_ratio * 100.0
   exposure_total = (m_00631l * 2.0) + m_others
@@ -137,6 +137,77 @@ q_others = st.number_input(
     step=1.0,
     key=f"in_others_{user_label}",
 )
+
 st.session_state[input_key] = {
     "cash": q_cash,
-    "m_00631l": q_00
+    "m_00631l": q_00631l,
+    "m_others": q_others,
+}
+
+metrics = calc_metrics(q_cash, q_00631l, q_others)
+total_market_value = metrics["總資產(萬)"]
+cash_ratio = metrics["現金佔比"]
+cash_ratio_pct = metrics["現金佔比(%)"]
+exposure_ratio = metrics["曝險比率"]
+
+st.write("---")
+col1, col2, col3 = st.columns(3)
+with col1:
+  st.metric("💰 當前總資產規模", f"{total_market_value:.2f} 萬元")
+with col2:
+  st.metric(
+      "💧 現金/全部資產",
+      f"{cash_ratio_pct:.1f}% ({cash_ratio:.3f})",
+      f"現金 {q_cash:.2f} / 總資產 {total_market_value:.2f} 萬",
+  )
+with col3:
+  st.metric(
+      "🎯 實質曝險比率",
+      f"{exposure_ratio:.3f} ({exposure_ratio*100:.1f}%)",
+  )
+
+st.write("---")
+st.subheader("💾 儲存本期資產快照")
+c_date, c_btn = st.columns([2, 3])
+with c_date:
+  record_date = st.date_input(
+      "選擇紀錄日期", value=date.today(), key=f"rec_date_{user_label}"
+  )
+with c_btn:
+  st.write("")
+  st.write("")
+  save_clicked = st.button(
+      "💾 儲存目前資產快照",
+      use_container_width=True,
+      key=f"save_btn_{user_label}",
+  )
+
+if save_clicked:
+  date_str = record_date.strftime("%Y-%m-%d")
+  new_record = {"日期": date_str, "使用者": user_label, **metrics}
+  df_hist = st.session_state.history_records.copy()
+  mask_same = (df_hist["日期"] == date_str) & (df_hist["使用者"] == user_label)
+  df_hist = df_hist[~mask_same]
+  st.session_state.history_records = pd.concat(
+      [df_hist, pd.DataFrame([new_record])], ignore_index=True
+  )
+  _, msg = sync_df_to_github(st.session_state.history_records)
+  st.success(
+      f"✅ 已儲存 {user_label} 於 {date_str} 的紀錄：總資產"
+      f" {new_record['總資產(萬)']} 萬｜現金/全部資產"
+      f" {new_record['現金佔比(%)']}% ({new_record['現金佔比']})｜曝險比率"
+      f" {new_record['曝險比率']}"
+  )
+  st.caption(msg)
+
+st.write("---")
+st.subheader("🔍 曝險健康度評估")
+if 1.35 <= exposure_ratio <= 1.50:
+  st.success(
+      f"✅ 狀態安全：當前總曝險為 **{exposure_ratio:.2f}**，符合 1.35 - 1.50"
+      " 黃金區間。"
+  )
+elif exposure_ratio > 1.50:
+  suggested_reduce = (exposure_ratio - 1.5) * total_market_value
+  st.error("⚠️ 警訊：曝險過高！已超出上限 1.50。")
+  st.info(f"💡 建議：獲利了
