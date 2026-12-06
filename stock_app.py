@@ -30,7 +30,6 @@ COLUMNS = [
 def calc_metrics(cash: float, m_00631l: float, m_others: float) -> dict:
   stock_mv = m_00631l + m_others
   total_assets = cash + stock_mv
-  # 現金/全部資產
   cash_ratio = (cash / total_assets) if total_assets > 0 else 0.0
   cash_ratio_pct = cash_ratio * 100.0
   exposure_total = (m_00631l * 2.0) + m_others
@@ -203,11 +202,131 @@ if save_clicked:
 st.write("---")
 st.subheader("🔍 曝險健康度評估")
 if 1.35 <= exposure_ratio <= 1.50:
-  st.success(
-      f"✅ 狀態安全：當前總曝險為 **{exposure_ratio:.2f}**，符合 1.35 - 1.50"
-      " 黃金區間。"
-  )
+  st.success(f"✅ 狀態安全：總曝險 {exposure_ratio:.2f}，在 1.35 - 1.50 區間。")
 elif exposure_ratio > 1.50:
   suggested_reduce = (exposure_ratio - 1.5) * total_market_value
-  st.error("⚠️ 警訊：曝險過高！已超出上限 1.50。")
-  st.info(f"💡 建議：獲利了
+  st.error("⚠️ 警訊：曝險過高，已超出上限 1.50。")
+  st.info(f"💡 建議：約轉出 {suggested_reduce / 2:.1f} 萬元為現金。")
+else:
+  st.warning("ℹ️ 提示：目前總曝險低於 1.35。")
+
+st.write("---")
+st.subheader("📈 各時期歷史折線圖")
+user_history = st.session_state.history_records[
+    st.session_state.history_records["使用者"] == user_label
+].sort_values(by="日期")
+
+if not user_history.empty:
+  tab1, tab2, tab3 = st.tabs(
+      ["💵 總資產走勢", "💧 現金/全部資產", "🎯 實質曝險比率"]
+  )
+  with tab1:
+    st.plotly_chart(
+        px.line(
+            user_history,
+            x="日期",
+            y="總資產(萬)",
+            title=f"{user_label} 的總資產變化",
+            markers=True,
+        ),
+        use_container_width=True,
+    )
+  with tab2:
+    st.plotly_chart(
+        px.line(
+            user_history,
+            x="日期",
+            y="現金佔比(%)",
+            title=f"{user_label} 的現金/全部資產變化 (%)",
+            markers=True,
+        ),
+        use_container_width=True,
+    )
+  with tab3:
+    st.plotly_chart(
+        px.line(
+            user_history,
+            x="日期",
+            y="曝險比率",
+            title=f"{user_label} 的實質曝險比率變化",
+            markers=True,
+        ),
+        use_container_width=True,
+    )
+
+  st.dataframe(user_history, use_container_width=True, hide_index=True)
+
+  st.write("---")
+  st.subheader("✏️ 編輯或刪除已儲存紀錄")
+  date_options = user_history["日期"].tolist()
+  selected_edit_date = st.selectbox(
+      "選擇要修改或刪除的日期紀錄：",
+      date_options,
+      key=f"edit_sel_{user_label}",
+  )
+  target_row = user_history[user_history["日期"] == selected_edit_date].iloc[0]
+
+  e_col1, e_col2, e_col3 = st.columns(3)
+  with e_col1:
+    edit_cash = st.number_input(
+        "修改現金 (萬)",
+        min_value=0.0,
+        value=float(target_row["現金(萬)"]),
+        step=1.0,
+        key=f"edit_cash_{user_label}_{selected_edit_date}",
+    )
+  with e_col2:
+    edit_00631l = st.number_input(
+        "修改 00631L 市值 (萬)",
+        min_value=0.0,
+        value=float(target_row.get("00631L市值(萬)", 0.0)),
+        step=1.0,
+        key=f"edit_00631l_{user_label}_{selected_edit_date}",
+    )
+  with e_col3:
+    edit_others = st.number_input(
+        "修改其他股票市值 (萬)",
+        min_value=0.0,
+        value=float(target_row.get("其他股票市值(萬)", 0.0)),
+        step=1.0,
+        key=f"edit_others_{user_label}_{selected_edit_date}",
+    )
+
+  b_col1, b_col2 = st.columns(2)
+  with b_col1:
+    if st.button(
+        "✅ 儲存修改並更新折線圖",
+        use_container_width=True,
+        key=f"btn_update_{user_label}",
+    ):
+      updated_m = calc_metrics(edit_cash, edit_00631l, edit_others)
+      df_all = st.session_state.history_records.copy()
+      mask = (df_all["日期"] == selected_edit_date) & (
+          df_all["使用者"] == user_label
+      )
+      for k, v in updated_m.items():
+        df_all.loc[mask, k] = v
+      st.session_state.history_records = df_all
+      _, msg = sync_df_to_github(st.session_state.history_records)
+      st.success(f"✅ 已更新 {selected_edit_date} 的紀錄，折線圖已同步刷新！")
+      st.caption(msg)
+      st.rerun()
+
+  with b_col2:
+    if st.button(
+        "🗑️ 刪除此筆日期紀錄",
+        use_container_width=True,
+        key=f"btn_delete_{user_label}",
+    ):
+      df_all = st.session_state.history_records.copy()
+      mask_keep = ~(
+          (df_all["日期"] == selected_edit_date)
+          & (df_all["使用者"] == user_label)
+      )
+      st.session_state.history_records = df_all[mask_keep].reset_index(drop=True)
+      _, msg = sync_df_to_github(st.session_state.history_records)
+      st.success(f"🗑️ 已刪除 {user_label} 於 {selected_edit_date} 的紀錄！")
+      st.caption(msg)
+      st.rerun()
+else:
+  st.info("目前尚無歷史紀錄，輸入數值後點擊「儲存目前資產快照」即可建立折線圖。")
