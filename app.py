@@ -1,32 +1,649 @@
-import streamlit as st
-import pandas as pd
-import random
 from datetime import datetime
-from gtts import gTTS
 import io
+import random
+from gtts import gTTS
+import pandas as pd
+import streamlit as st
 
 # 1. 網頁基本設定
-st.set_page_config(page_title="卡拉與小魚的日文言語知識大本營", layout="centered", page_icon="🇯🇵")
+st.set_page_config(
+    page_title="卡拉與小魚的日文言語知識大本營",
+    layout="centered",
+    page_icon="🇯🇵",
+)
 
 GITHUB_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
 REPO_NAME = "您的GitHub帳號/您的專案名稱"
 CSV_FILE_PATH = "history_data.csv"
 
 # =========================================================================
+# 🔤 五十音資料表（平假名 / 片假名 / 讀音 / 行別 / 類型）
+# =========================================================================
+KANA_DATA = [
+    # あ行
+    {
+        "平假名": "あ",
+        "片假名": "ア",
+        "讀音": "a",
+        "行別": "あ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "い",
+        "片假名": "イ",
+        "讀音": "i",
+        "行別": "あ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "う",
+        "片假名": "ウ",
+        "讀音": "u",
+        "行別": "あ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "え",
+        "片假名": "エ",
+        "讀音": "e",
+        "行別": "あ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "お",
+        "片假名": "オ",
+        "讀音": "o",
+        "行別": "あ行",
+        "類型": "清音",
+    },
+    # か行
+    {
+        "平假名": "か",
+        "片假名": "カ",
+        "讀音": "ka",
+        "行別": "か行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "き",
+        "片假名": "キ",
+        "讀音": "ki",
+        "行別": "か行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "く",
+        "片假名": "ク",
+        "讀音": "ku",
+        "行別": "か行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "け",
+        "片假名": "ケ",
+        "讀音": "ke",
+        "行別": "か行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "こ",
+        "片假名": "コ",
+        "讀音": "ko",
+        "行別": "か行",
+        "類型": "清音",
+    },
+    # さ行
+    {
+        "平假名": "さ",
+        "片假名": "サ",
+        "讀音": "sa",
+        "行別": "さ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "し",
+        "片假名": "シ",
+        "讀音": "shi",
+        "行別": "さ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "す",
+        "片假名": "ス",
+        "讀音": "su",
+        "行別": "さ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "せ",
+        "片假名": "セ",
+        "讀音": "se",
+        "行別": "さ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "そ",
+        "片假名": "ソ",
+        "讀音": "so",
+        "行別": "さ行",
+        "類型": "清音",
+    },
+    # た行
+    {
+        "平假名": "た",
+        "片假名": "タ",
+        "讀音": "ta",
+        "行別": "た行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ち",
+        "片假名": "チ",
+        "讀音": "chi",
+        "行別": "た行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "つ",
+        "片假名": "ツ",
+        "讀音": "tsu",
+        "行別": "た行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "て",
+        "片假名": "テ",
+        "讀音": "te",
+        "行別": "た行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "と",
+        "片假名": "ト",
+        "讀音": "to",
+        "行別": "た行",
+        "類型": "清音",
+    },
+    # な行
+    {
+        "平假名": "な",
+        "片假名": "ナ",
+        "讀音": "na",
+        "行別": "な行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "に",
+        "片假名": "ニ",
+        "讀音": "ni",
+        "行別": "な行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ぬ",
+        "片假名": "ヌ",
+        "讀音": "nu",
+        "行別": "な行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ね",
+        "片假名": "ネ",
+        "讀音": "ne",
+        "行別": "な行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "の",
+        "片假名": "ノ",
+        "讀音": "no",
+        "行別": "な行",
+        "類型": "清音",
+    },
+    # は行
+    {
+        "平假名": "は",
+        "片假名": "ハ",
+        "讀音": "ha",
+        "行別": "は行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ひ",
+        "片假名": "ヒ",
+        "讀音": "hi",
+        "行別": "は行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ふ",
+        "片假名": "フ",
+        "讀音": "fu",
+        "行別": "は行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "へ",
+        "片假名": "ヘ",
+        "讀音": "he",
+        "行別": "は行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ほ",
+        "片假名": "ホ",
+        "讀音": "ho",
+        "行別": "は行",
+        "類型": "清音",
+    },
+    # ま行
+    {
+        "平假名": "ま",
+        "片假名": "マ",
+        "讀音": "ma",
+        "行別": "ま行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "み",
+        "片假名": "ミ",
+        "讀音": "mi",
+        "行別": "ま行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "む",
+        "片假名": "ム",
+        "讀音": "mu",
+        "行別": "ま行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "め",
+        "片假名": "メ",
+        "讀音": "me",
+        "行別": "ま行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "も",
+        "片假名": "モ",
+        "讀音": "mo",
+        "行別": "ま行",
+        "類型": "清音",
+    },
+    # や行
+    {
+        "平假名": "や",
+        "片假名": "ヤ",
+        "讀音": "ya",
+        "行別": "や行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ゆ",
+        "片假名": "ユ",
+        "讀音": "yu",
+        "行別": "や行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "よ",
+        "片假名": "ヨ",
+        "讀音": "yo",
+        "行別": "や行",
+        "類型": "清音",
+    },
+    # ら行
+    {
+        "平假名": "ら",
+        "片假名": "ラ",
+        "讀音": "ra",
+        "行別": "ら行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "り",
+        "片假名": "リ",
+        "讀音": "ri",
+        "行別": "ら行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "る",
+        "片假名": "ル",
+        "讀音": "ru",
+        "行別": "ら行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "れ",
+        "片假名": "レ",
+        "讀音": "re",
+        "行別": "ら行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ろ",
+        "片假名": "ロ",
+        "讀音": "ro",
+        "行別": "ら行",
+        "類型": "清音",
+    },
+    # わ行 / ん
+    {
+        "平假名": "わ",
+        "片假名": "ワ",
+        "讀音": "wa",
+        "行別": "わ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "を",
+        "片假名": "ヲ",
+        "讀音": "o (wo)",
+        "行別": "わ行",
+        "類型": "清音",
+    },
+    {
+        "平假名": "ん",
+        "片假名": "ン",
+        "讀音": "n",
+        "行別": "わ行",
+        "類型": "清音",
+    },
+    # 濁音・半濁音（常用補充）
+    {
+        "平假名": "が",
+        "片假名": "ガ",
+        "讀音": "ga",
+        "行別": "が行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぎ",
+        "片假名": "ギ",
+        "讀音": "gi",
+        "行別": "が行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぐ",
+        "片假名": "グ",
+        "讀音": "gu",
+        "行別": "が行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "げ",
+        "片假名": "ゲ",
+        "讀音": "ge",
+        "行別": "が行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ご",
+        "片假名": "ゴ",
+        "讀音": "go",
+        "行別": "が行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ざ",
+        "片假名": "ザ",
+        "讀音": "za",
+        "行別": "ざ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "じ",
+        "片假名": "ジ",
+        "讀音": "ji",
+        "行別": "ざ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ず",
+        "片假名": "ズ",
+        "讀音": "zu",
+        "行別": "ざ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぜ",
+        "片假名": "ゼ",
+        "讀音": "ze",
+        "行別": "ざ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぞ",
+        "片假名": "ゾ",
+        "讀音": "zo",
+        "行別": "ざ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "だ",
+        "片假名": "ダ",
+        "讀音": "da",
+        "行別": "だ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぢ",
+        "片假名": "ヂ",
+        "讀音": "ji (di)",
+        "行別": "だ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "づ",
+        "片假名": "ヅ",
+        "讀音": "zu (du)",
+        "行別": "だ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "で",
+        "片假名": "デ",
+        "讀音": "de",
+        "行別": "だ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ど",
+        "片假名": "ド",
+        "讀音": "do",
+        "行別": "だ行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ば",
+        "片假名": "バ",
+        "讀音": "ba",
+        "行別": "ば行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "び",
+        "片假名": "ビ",
+        "讀音": "bi",
+        "行別": "ば行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぶ",
+        "片假名": "ブ",
+        "讀音": "bu",
+        "行別": "ば行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "べ",
+        "片假名": "ベ",
+        "讀音": "be",
+        "行別": "ば行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぼ",
+        "片假名": "ボ",
+        "讀音": "bo",
+        "行別": "ば行",
+        "類型": "濁音",
+    },
+    {
+        "平假名": "ぱ",
+        "片假名": "パ",
+        "讀音": "pa",
+        "行別": "ぱ行",
+        "類型": "半濁音",
+    },
+    {
+        "平假名": "ぴ",
+        "片假名": "ピ",
+        "讀音": "pi",
+        "行別": "ぱ行",
+        "類型": "半濁音",
+    },
+    {
+        "平假名": "ぷ",
+        "片假名": "プ",
+        "讀音": "pu",
+        "行別": "ぱ行",
+        "類型": "半濁音",
+    },
+    {
+        "平假名": "ぺ",
+        "片假名": "ペ",
+        "讀音": "pe",
+        "行別": "ぱ行",
+        "類型": "半濁音",
+    },
+    {
+        "平假名": "ぽ",
+        "片假名": "ポ",
+        "讀音": "po",
+        "行別": "ぱ行",
+        "類型": "半濁音",
+    },
+]
+
+# =========================================================================
 # 📚 核心日文單字庫
 # =========================================================================
 JAPANESE_WORDS = [
-    {"級別": "N5", "單字": "學生", "假名": "がくせい", "詞性": "名詞", "中文意思": "學生", "例句": "私は学生です。", "例句假名": "わたしはがくせいです。", "例句中文": "我是學生。"},
-    {"級別": "N5", "單字": "美味しい", "假名": "おいしい", "詞性": "形容詞", "中文意思": "美味的、好吃的", "例句": "このリンゴはとても美味しいです。", "例句假名": "このりんごはとてもおいしいです。", "例句中文": "這個蘋果非常好吃。"},
-    {"級別": "N5", "單字": "行く", "假名": "いく", "詞性": "動詞", "中文意思": "去", "例句": "明日、日本へ行きます。", "例句假名": "あした、にほんへいきます。", "例句中文": "明天要去日本。"},
-    {"級別": "N5", "單字": "飲む", "假名": "のむ", "詞性": "動詞", "中文意思": "喝", "例句": "コーヒーを飲みます。", "例句假名": "こーひーをのみます。", "例句中文": "喝咖啡。"},
-    {"級別": "N4", "單字": "試驗", "假名": "しけん", "詞性": "名詞", "中文意思": "考試", "例句": "来週、日本語の試験があります。", "例句假名": "らいしゅう、にほんごのしけんがあります。", "例句中文": "下週有日文考試。"},
-    {"級別": "N4", "單字": "集める", "假名": "あつめる", "詞性": "動詞", "中文意思": "收集、集中", "例句": "趣味はコインを集めることです。", "例句假名": "しゅみはこいんをあつめることです。", "例句中文": "我的興趣是收集硬幣。"},
-    {"級別": "N4", "單字": "復習する", "假名": "ふくしゅうする", "詞性": "動詞", "中文意思": "複習", "例句": "レッスンをしっかりと復習します。", "例句假名": "れっすんをしっかりとふくしゅうします。", "例句中文": "好好複習課堂內容。"},
-    {"級別": "N3", "單字": "準備", "假名": "じゅんび", "詞性": "名詞/動詞", "中文意思": "準備", "例句": "旅行の準備はもうできましたか。", "例句假名": "りょこうのじゅんびはもうできましたか。", "例句中文": "旅行的準備已經好了嗎？"},
-    {"級別": "N3", "單字": "必ず", "假名": "かならず", "詞性": "副詞", "中文意思": "必定、務必", "例句": "約束は必ず守ります。", "例句假名": "やくそくはかならずまもります。", "例句中文": "約定好的事我一定會遵守。"},
-    {"級別": "N3", "單字": "興味", "假名": "きょうみ", "詞性": "名詞", "中文意思": "興趣", "例句": "日本文化に興味があります。", "例句假名": "にほんぶんかにきょうみがあります。", "例句中文": "我對日本文化感興趣。"},
-    {"級別": "N3", "單字": "解決する", "假名": "かいけつする", "詞性": "動詞", "中文意思": "解決", "例句": "問題を無事に解決しました。", "例句假名": "もんだいをぶじにかいけつしました。", "例句中文": "順利解決了問題。"}
+    {
+        "級別": "N5",
+        "單字": "學生",
+        "假名": "がくせい",
+        "詞性": "名詞",
+        "中文意思": "學生",
+        "例句": "私は学生です。",
+        "例句假名": "わたしはがくせいです。",
+        "例句中文": "我是學生。",
+    },
+    {
+        "級別": "N5",
+        "單字": "美味しい",
+        "假名": "おいしい",
+        "詞性": "形容詞",
+        "中文意思": "美味的、好吃的",
+        "例句": "このリンゴはとても美味しいです。",
+        "例句假名": "このりんごはとてもおいしいです。",
+        "例句中文": "這個蘋果非常好吃。",
+    },
+    {
+        "級別": "N5",
+        "單字": "行く",
+        "假名": "いく",
+        "詞性": "動詞",
+        "中文意思": "去",
+        "例句": "明日、日本へ行きます。",
+        "例句假名": "あした、にほんへいきます。",
+        "例句中文": "明天要去日本。",
+    },
+    {
+        "級別": "N5",
+        "單字": "飲む",
+        "假名": "のむ",
+        "詞性": "動詞",
+        "中文意思": "喝",
+        "例句": "コーヒーを飲みます。",
+        "例句假名": "こーひーをのみます。",
+        "例句中文": "喝咖啡。",
+    },
+    {
+        "級別": "N4",
+        "單字": "試驗",
+        "假名": "しけん",
+        "詞性": "名詞",
+        "中文意思": "考試",
+        "例句": "来週、日本語の試験があります。",
+        "例句假名": "らいしゅう、にほんごのしけんがあります。",
+        "例句中文": "下週有日文考試。",
+    },
+    {
+        "級別": "N4",
+        "單字": "集める",
+        "假名": "あつめる",
+        "詞性": "動詞",
+        "中文意思": "收集、集中",
+        "例句": "趣味はコインを集めることです。",
+        "例句假名": "しゅみはこいんをあつめることです。",
+        "例句中文": "我的興趣是收集硬幣。",
+    },
+    {
+        "級別": "N4",
+        "單字": "復習する",
+        "假名": "ふくしゅうする",
+        "詞性": "動詞",
+        "中文意思": "複習",
+        "例句": "レッスンをしっかりと復習します。",
+        "例句假名": "れっすんをしっかりとふくしゅうします。",
+        "例句中文": "好好複習課堂內容。",
+    },
+    {
+        "級別": "N3",
+        "單字": "準備",
+        "假名": "じゅんび",
+        "詞性": "名詞/動詞",
+        "中文意思": "準備",
+        "例句": "旅行の準備はもうできましたか。",
+        "例句假名": "りょこうのじゅんびはもうできましたか。",
+        "例句中文": "旅行的準備已經好了嗎？",
+    },
+    {
+        "級別": "N3",
+        "單字": "必ず",
+        "假名": "かならず",
+        "詞性": "副詞",
+        "中文意思": "必定、務必",
+        "例句": "約束は必ず守ります。",
+        "例句假名": "やくそくはかならずまもります。",
+        "例句中文": "約定好的事我一定會遵守。",
+    },
+    {
+        "級別": "N3",
+        "單字": "興味",
+        "假名": "きょうみ",
+        "詞性": "名詞",
+        "中文意思": "興趣",
+        "例句": "日本文化に興味があります。",
+        "例句假名": "にほんぶんかにきょうみがあります。",
+        "例句中文": "我對日本文化感興趣。",
+    },
+    {
+        "級別": "N3",
+        "單字": "解決する",
+        "假名": "かいけつする",
+        "詞性": "動詞",
+        "中文意思": "解決",
+        "例句": "問題を無事に解決しました。",
+        "例句假名": "もんだいをぶじにかいけつしました。",
+        "例句中文": "順利解決了問題。",
+    },
 ]
 
 # =========================================================================
@@ -35,197 +652,366 @@ JAPANESE_WORDS = [
 VOCAB_QUIZZES = [
     {
         "級別": "N3",
-        "題目類型": "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。",
+        "題目類型": (
+            "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。"
+        ),
         "題目文": "会場には大勢の【観客】がいた。",
         "選項": ["1 けんぎゃく", "2 かんぎゃく", "3 けんきゃく", "4 かんきゃく"],
         "正確答案": "4 かんきゃく",
         "中文翻譯": "會場裡有大量的觀眾。",
-        "詳解": "「観」的音讀為「かん」，「客」的音讀為「きゃく」，兩者結合的正確讀音為「かんきゃく」。"
+        "詳解": (
+            "「観」的音讀為「かん」，「客」的音讀為「きゃく」，兩者結合的正確讀音為「かんきゃく」。"
+        ),
     },
     {
         "級別": "N3",
-        "題目類型": "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。",
+        "題目類型": (
+            "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。"
+        ),
         "題目文": "ホテルには3時ごろ【到着】します。",
         "選項": ["1 とうちゃく", "2 とうつく", "3 とちゃく", "4 とつく"],
         "正確答案": "1 とうちゃく",
         "中文翻譯": "預計在3點左右抵達飯店。",
-        "詳解": "「到」的讀音為長音「とう」，「着」的讀音為「ちゃく」，合起來即為「とうちゃく」。"
+        "詳解": (
+            "「到」的讀音為長音「とう」，「着」的讀音為「ちゃく」，合起來即為「とうちゃく」。"
+        ),
     },
     {
         "級別": "N3",
-        "題目類型": "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。",
+        "題目類型": (
+            "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。"
+        ),
         "題目文": "今から【訓練】を行います。",
         "選項": ["1 くんれい", "2 くんれん", "3 ぐんれい", "4 ぐんれん"],
         "正確答案": "2 くんれん",
         "中文翻譯": "現在開始進行訓練。",
-        "詳解": "「訓」讀作「くん」，「練」讀作「れん」，故正確答案為「くんれん」。注意不可混淆成清音或鼻音。"
+        "詳解": (
+            "「訓」讀作「くん」，「練」讀作「れん」，故正確答案為「くんれん」。注意不可混淆成清音或鼻音。"
+        ),
     },
     {
         "級別": "N3",
-        "題目類型": "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。",
+        "題目類型": (
+            "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。"
+        ),
         "題目文": "社会には【共通】のルールがあります。",
         "選項": ["1 きょうつ", "2 こうつつ", "3 きょうつう", "4 こうつ"],
         "正確答案": "3 きょうつう",
         "中文翻譯": "社會上有共同的規則。",
-        "詳解": "「共」讀作長音「きょう」，「通()」讀作長音「つう」，結合在一起就是長音組合「きょうつう」。"
+        "詳解": (
+            "「共」讀作長音「きょう」，「通()」讀作長音「つう」，結合在一起就是長音組合「きょうつう」。"
+        ),
     },
     {
         "級別": "N3",
-        "題目類型": "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。",
+        "題目類型": (
+            "問題1 _のことばの読み方として最もよいものを、1・2・3・4から一つえらびなさい。"
+        ),
         "題目文": "来年から【税金】が上がるそうだ。",
         "選項": ["1 ぜいきん", "2 ぜっきん", "3 せいきん", "4 せっきん"],
         "正確答案": "1 ぜいきん",
         "中文翻譯": "據說從明年開始稅金會調高。",
-        "詳解": "「税」的讀音為「ぜい」，「金」的讀音為「きん」，正確組合為「ぜいきん」，屬於常見的日常生活高頻字彙。"
-    }
+        "詳解": (
+            "「税」的讀音為「ぜい」，「金」的讀音為「きん」，正確組合為「ぜいきん」，屬於常見的日常生活高頻字彙。"
+        ),
+    },
 ]
 
 # =========================================================================
 # 🔄 狀態記憶初始化
 # =========================================================================
 if "learned_list" not in st.session_state:
-    st.session_state.learned_list = []
+  st.session_state.learned_list = []
 if "word_quiz_seed" not in st.session_state:
-    st.session_state.word_quiz_seed = 0
+  st.session_state.word_quiz_seed = 0
 if "vocab_quiz_seed" not in st.session_state:
-    st.session_state.vocab_quiz_seed = 0
+  st.session_state.vocab_quiz_seed = 0
+if "kana_quiz_seed" not in st.session_state:
+  st.session_state.kana_quiz_seed = 0
+if "kana_score" not in st.session_state:
+  st.session_state.kana_score = 0
+if "kana_total" not in st.session_state:
+  st.session_state.kana_total = 0
+
 
 def text_to_speech_bytes(text):
-    try:
-        tts = gTTS(text=text, lang='ja', slow=False)
-        fp = io.BytesIO()
-        tts.write_to_fp(fp)
-        fp.seek(0)
-        return fp.read()
-    except:
-        return None
+  try:
+    tts = gTTS(text=text, lang="ja", slow=False)
+    fp = io.BytesIO()
+    tts.write_to_fp(fp)
+    fp.seek(0)
+    return fp.read()
+  except Exception:
+    return None
+
 
 @st.cache_data(ttl=86400)
 def get_fixed_daily_words(date_seed_str):
-    seed_num = int(date_seed_str.replace("-", ""))
-    random.seed(seed_num)
-    return random.sample(JAPANESE_WORDS, min(len(JAPANESE_WORDS), 5))
+  seed_num = int(date_seed_str.replace("-", ""))
+  random.seed(seed_num)
+  return random.sample(JAPANESE_WORDS, min(len(JAPANESE_WORDS), 5))
+
 
 # =========================================================================
-# 🌐 全新扁平化功能切換（徹底消滅 tabs 嵌套地雷架構）
+# 🌐 扁平化功能切換
 # =========================================================================
 st.sidebar.header("🧭 導覽選單")
 sub_page = st.sidebar.selectbox(
-    "請選擇日文功能分頁：", 
-    ["📥 歷史單字隨身卡", "🎓 已學會單字庫", "📝 挑戰單字小測驗", "📝 言語知識（文字・語彙）"]
+    "請選擇日文功能分頁：",
+    [
+        "📥 歷史單字隨身卡",
+        "🎓 已學會單字庫",
+        "📝 挑戰單字小測驗",
+        "🔤 50音專區",
+    ],
 )
 
 # -------------------------------------------------------------------------
 # 分頁一：歷史單字隨身卡
 # -------------------------------------------------------------------------
 if sub_page == "📥 歷史單字隨身卡":
-    selected_date = st.date_input("📅 選擇學習或複習的日期：", datetime.today(), key="main_date_picker")
-    date_str = selected_date.strftime('%Y-%m-%d')
-    st.write(f"目前顯示為 **{selected_date.strftime('%Y 年 %m 月 %d 日')}** 的單字（內建一週冷卻防重複機制）。")
+  selected_date = st.date_input(
+      "📅 選擇學習或複習的日期：", datetime.today(), key="main_date_picker"
+  )
+  date_str = selected_date.strftime("%Y-%m-%d")
+  st.write(
+      f"目前顯示為 **{selected_date.strftime('%Y 年 %m 月 %d 日')}** 的單字。"
+  )
+  st.write("---")
+
+  daily_words = get_fixed_daily_words(date_str)
+
+  for idx, item in enumerate(daily_words):
+    unique_id = f"{date_str}_{item['單字']}"
+    is_saved = any(x["id"] == unique_id for x in st.session_state.learned_list)
+
+    if item["級別"] == "N3":
+      st.error(f"日檢分級： {item['級別']} ")
+    elif item["級別"] == "N4":
+      st.warning(f"日檢分級： {item['級別']} ")
+    else:
+      st.success(f"日檢分級： {item['級別']} ")
+
+    st.markdown(f"### 單字 {idx+1}：{item['單字']}（{item['詞性']}）")
+    st.write(f"讀音假名：【 **{item['假名']}** 】")
+
+    col_audio, _ = st.columns(2)
+    with col_audio:
+      word_audio = text_to_speech_bytes(item["單字"])
+      if word_audio:
+        st.audio(word_audio, format="audio/mp3")
+
+    st.write(f"💡 **中文意思**： :blue[**{item['中文意思']}**]")
+    st.write("📝 **實用例句：**")
+    st.write(f"**{item['例句']}**")
+    st.caption(f"（讀音：{item['例句假名']}）")
+    st.write(f"➜ 中文：{item['例句中文']}")
+
+    col_sentence_ui, _ = st.columns(2)
+    with col_sentence_ui:
+      sentence_audio = text_to_speech_bytes(item["例句"])
+      if sentence_audio:
+        st.audio(sentence_audio, format="audio/mp3")
+
+    state_checkbox = st.checkbox(
+        "💡 我已熟記學會此單字", value=is_saved, key=f"check_{unique_id}"
+    )
+    if state_checkbox and not is_saved:
+      st.session_state.learned_list.append({
+          "id": unique_id,
+          "學習日期": date_str,
+          "級別": item["級別"],
+          "單字": item["單字"],
+          "讀音": item["假名"],
+          "意思": item["中文意思"],
+      })
+    elif not state_checkbox and is_saved:
+      st.session_state.learned_list = [
+          x for x in st.session_state.learned_list if x["id"] != unique_id
+      ]
+
     st.write("---")
 
-    daily_words = get_fixed_daily_words(date_str)
-
-    for idx, item in enumerate(daily_words):
-        unique_id = f"{date_str}_{item['單字']}"
-        is_saved = any(x["id"] == unique_id for x in st.session_state.learned_list)
-
-        if item["級別"] == "N3": st.error(f"日檢分級： {item['級別']} ")
-        elif item["級別"] == "N4": st.warning(f"日檢分級： {item['級別']} ")
-        else: st.success(f"日檢分級： {item['級別']} ")
-        
-        st.markdown(f"### 單字 {idx+1}：{item['單字']}（{item['詞性']}）")
-        st.write(f"讀音假名：【 **{item['假名']}** 】")
-        
-        col_audio, _ = st.columns(2)
-        with col_audio:
-            word_audio = text_to_speech_bytes(item['單字'])
-            if word_audio: st.audio(word_audio, format="audio/mp3")
-
-        st.write(f"💡 **中文意思**： :blue[**{item['中文意思']}**]")
-        st.write("📝 **實用例句：**")
-        st.write(f"**{item['例句']}**")
-        st.caption(f"（讀音：{item['例句假名']}）")
-        st.write(f"➜ 中文：{item['例句中文']}")
-        
-        col_sentence_ui, _ = st.columns(2)
-        with col_sentence_ui:
-            sentence_audio = text_to_speech_bytes(item['例句'])
-            if sentence_audio: st.audio(sentence_audio, format="audio/mp3")
-
-        state_checkbox = st.checkbox("💡 我已熟記學會此單字", value=is_saved, key=f"check_{unique_id}")
-        if state_checkbox and not is_saved:
-            st.session_state.learned_list.append({
-                "id": unique_id, "學習日期": date_str, "級別": item["級別"], "單字": item["單字"], "讀音": item["假名"], "意思": item["中文意思"]
-            })
-        elif not state_checkbox and is_saved:
-            st.session_state.learned_list = [x for x in st.session_state.learned_list if x["id"] != unique_id]
-            
-        st.write("---")
-
 # -------------------------------------------------------------------------
-# 分頁二：已學會單字庫 (正序排列、流水號從1遞增、一鍵移除完美連動功能)
+# 分頁二：已學會單字庫
 # -------------------------------------------------------------------------
 elif sub_page == "🎓 已學會單字庫":
-    st.subheader("🎓 您的個人專屬熟記單字庫")
-    if st.session_state.learned_list:
-        st.write(f"目前累計已經背熟了 **{len(st.session_state.learned_list)}** 個單字！")
-        
-        df_learned = pd.DataFrame(st.session_state.learned_list)
-        df_learned = df_learned.sort_index(ascending=True)
-        df_learned.index = range(1, len(df_learned) + 1)
-        
-        show_df = df_learned[["學習日期", "級別", "單字", "讀音", "意思"]]
-        show_df.columns = ["出現日期", "日檢級別", "日文單字", "假名讀音", "中文意思"]
-        st.dataframe(show_df, use_container_width=True)
-        
-        st.write("---")
-        st.write("⚙️ **管理熟記清單**（點擊按鈕可立刻將單字移出已學會區）：")
-        
-        for b_idx, word_item in enumerate(list(st.session_state.learned_list)):
-            if st.button(f"🗑️ 移除單字：{word_item['單字']}", key=f"del_btn_{word_item['id']}_{b_idx}"):
-                st.session_state.learned_list = [x for x in st.session_state.learned_list if x["id"] != word_item["id"]]
-                st.toast(f"已將 {word_item['單字']} 移回隨身卡！")
-                st.rerun()
-    else:
-        st.info("這裡目前還空空的。在隨身卡勾選「我已熟記學會此單字」之後紀錄就會出現在這邊！")
+  st.subheader("🎓 您的個人專屬熟記單字庫")
+  if st.session_state.learned_list:
+    st.write(f"目前累計已經背熟了 **{len(st.session_state.learned_list)}** 個單字！")
+
+    df_learned = pd.DataFrame(st.session_state.learned_list)
+    df_learned = df_learned.sort_index(ascending=True)
+    df_learned.index = range(1, len(df_learned) + 1)
+
+    show_df = df_learned[["學習日期", "級別", "單字", "讀音", "意思"]]
+    show_df.columns = ["出現日期", "日檢級別", "日文單字", "假名讀音", "中文意思"]
+    st.dataframe(show_df, use_container_width=True)
+
+    st.write("---")
+    st.write("⚙️ **管理熟記清單**（點擊按鈕可立刻將單字移出已學會區）：")
+
+    for b_idx, word_item in enumerate(list(st.session_state.learned_list)):
+      if st.button(
+          f"🗑️ 移除單字：{word_item['單字']}",
+          key=f"del_btn_{word_item['id']}_{b_idx}",
+      ):
+        st.session_state.learned_list = [
+            x
+            for x in st.session_state.learned_list
+            if x["id"] != word_item["id"]
+        ]
+        st.toast(f"已將 {word_item['單字']} 移回隨身卡！")
+        st.rerun()
+  else:
+    st.info(
+        "這裡目前還空空的。在隨身卡勾選「我已熟記學會此單字」之後紀錄就會出現在這邊！"
+    )
 
 # -------------------------------------------------------------------------
-# 分頁三：單字小測驗 (完全拍平結構，100% 絕不報錯與正常提交答案)
+# 分頁三：單字小測驗
 # -------------------------------------------------------------------------
 elif sub_page == "📝 挑戰單字小測驗":
-    st.subheader("📝 日文單字實力大考驗 (N3-N5)")
-    st.write("說明：請點選正確的選項，回答後點擊下方「提交答案」按鈕核對。")
-    st.write("---")
-    
-    if st.button("🔄 換一題新單字測驗", key="btn_refresh_word_quiz"):
-        st.session_state.word_quiz_seed += 1
-        st.rerun()
+  st.subheader("📝 日文單字實力大考驗 (N3-N5)")
+  st.write("說明：請點選正確的選項，回答後點擊下方「提交答案」按鈕核對。")
+  st.write("---")
 
-    random.seed(st.session_state.word_quiz_seed + 1000)
-    q_item = random.choice(JAPANESE_WORDS)
-    q_type = random.randint(0, 1)
+  if st.button("🔄 換一題新單字測驗", key="btn_refresh_word_quiz"):
+    st.session_state.word_quiz_seed += 1
+    st.rerun()
 
-    wrong_pool = [w for w in JAPANESE_WORDS if w["單字"] != q_item["單字"]]
-    wrong_choices = random.sample(wrong_pool, min(len(wrong_pool), 3))
-    
+  random.seed(st.session_state.word_quiz_seed + 1000)
+  q_item = random.choice(JAPANESE_WORDS)
+  q_type = random.randint(0, 1)
+
+  wrong_pool = [w for w in JAPANESE_WORDS if w["單字"] != q_item["單字"]]
+  wrong_choices = random.sample(wrong_pool, min(len(wrong_pool), 3))
+
+  if q_type == 0:
+    correct_ans = q_item["假名"]
+    q_choices = [q_item["假名"]] + [w["假名"] for w in wrong_choices]
+  else:
+    correct_ans = q_item["單字"]
+    q_choices = [q_item["單字"]] + [w["單字"] for w in wrong_choices]
+
+  random.shuffle(q_choices)
+
+  with st.form(key=f"word_quiz_form_{st.session_state.word_quiz_seed}"):
     if q_type == 0:
-        correct_ans = q_item["假名"]
-        q_choices = [q_item["假名"]] + [w["假名"] for w in wrong_choices]
+      st.markdown(
+          f"### ❓ 題目：請選出日文單字 **「 {q_item['單字']} 」**"
+          " 的正確平假名讀音？"
+      )
     else:
-        correct_ans = q_item["單字"]
-        q_choices = [q_item["單字"]] + [w["單字"] for w in wrong_choices]
-        
-    random.shuffle(q_choices)
+      st.markdown(
+          f"### ❓ 題目：中文意思是 **「 {q_item['中文意思']} 」** 的日文單字是哪一個？"
+      )
 
-    with st.form(key=f"word_quiz_form_{st.session_state.word_quiz_seed}"):
-        if q_type == 0:
-            st.markdown(f"### ❓ 題目：請選出日文單字 **「 {q_item['單字']} 」** 的正確平假名讀音？")
-        else:
-            st.markdown(f"### ❓ 題目：中文意思是 **「 {q_item['中文意思']} 」** 的日文單字是哪一個？")
-            
-        user_ans = st.radio("請選擇正確選項：", q_choices, key=f"radio_w_{st.session_state.word_quiz_seed}")
-        submit_btn = st.form_submit_button("🎯 提交答案", use_container_width=True)
+    user_ans = st.radio(
+        "請選擇正確選項：", q_choices, key=f"radio_w_{st.session_state.word_quiz_seed}"
+    )
+    submit_btn = st.form_submit_button("🎯 提交答案", use_container_width=True)
 
-    if submit_btn and user_ans == correct_ans:
-        pass
+  if submit_btn:
+    if user_ans == correct_ans:
+      st.success(f"🎉 答對了！正確答案是 **「 {correct_ans} 」**")
+      st.info(f"例句：{q_item['例句']}（{q_item['例句中文']}）")
+    else:
+      st.error(
+          f"❌ 答錯了！你選的是「 {user_ans} 」，正確答案是 **「"
+          f" {correct_ans} 」**"
+      )
+
+# -------------------------------------------------------------------------
+# 分頁四：50音專區（平假名＋片假名介紹 & 顯示平假名選出讀音測驗）
+# -------------------------------------------------------------------------
+elif sub_page == "🔤 50音專區":
+  st.title("🔤 50音專區")
+  kana_section = st.radio(
+      "選擇區域：",
+      ["📖 平假名 ＋ 片假名介紹", "🎯 50音測驗區（看平假名選讀音）"],
+      horizontal=True,
+  )
+  st.write("---")
+
+  if kana_section == "📖 平假名 ＋ 片假名介紹":
+    st.subheader("📖 平假名與片假名對照介紹")
+    st.write(
+        "日文假名分為**平假名**（源自草書，多用於日文固有詞彙、助詞與語尾）與**片假名**（源自漢字偏旁，多用於外來語、擬聲擬態語與強調）。"
+    )
+
+    filter_type = st.selectbox(
+        "篩選假名類別：", ["全部", "清音", "濁音", "半濁音"]
+    )
+    filtered_kana = (
+        KANA_DATA
+        if filter_type == "全部"
+        else [k for k in KANA_DATA if k["類型"] == filter_type]
+    )
+
+    cols = st.columns(5)
+    for idx, k in enumerate(filtered_kana):
+      with cols[idx % 5]:
+        with st.container(border=True):
+          st.markdown(f"### {k['平假名']} / {k['片假名']}")
+          st.write(f"讀音：**{k['讀音']}**")
+          st.caption(f"{k['行別']}・{k['類型']}")
+          audio_bytes = text_to_speech_bytes(k["平假名"])
+          if audio_bytes:
+            st.audio(audio_bytes, format="audio/mp3")
+
+  else:
+    st.subheader("🎯 50音測驗區：看平假名選出讀音")
+    st.caption(
+        f"目前測驗戰績：{st.session_state.kana_score} /"
+        f" {st.session_state.kana_total} 題答對"
+    )
+
+    quiz_scope = st.selectbox(
+        "選擇測驗範圍：", ["清音（基本50音）", "全部（含濁音・半濁音）"]
+    )
+    pool = (
+        [k for k in KANA_DATA if k["類型"] == "清音"]
+        if quiz_scope == "清音（基本50音）"
+        else KANA_DATA
+    )
+
+    rng = random.Random(st.session_state.kana_quiz_seed + 5050)
+    target = rng.choice(pool)
+    distractors = rng.sample(
+        [k for k in pool if k["讀音"] != target["讀音"]],
+        min(3, len(pool) - 1),
+    )
+    options = [target["讀音"]] + [d["讀音"] for d in distractors]
+    rng.shuffle(options)
+
+    with st.form(key=f"kana_quiz_form_{st.session_state.kana_quiz_seed}"):
+      st.markdown(f"### 平假名：**{target['平假名']}**")
+      st.caption("請選出這個平假名的正確讀音")
+      picked = st.radio(
+          "選擇讀音：",
+          options,
+          key=f"kana_radio_{st.session_state.kana_quiz_seed}",
+      )
+      submitted = st.form_submit_button("✅ 送出答案", use_container_width=True)
+
+    if submitted:
+      st.session_state.kana_total += 1
+      if picked == target["讀音"]:
+        st.session_state.kana_score += 1
+        st.success(
+            f"🎉 正確！平假名 **「 {target['平假名']} 」**（片假名"
+            f" **{target['片假名']}**）的讀音是 **{target['讀音']}**。"
+        )
+      else:
+        st.error(
+            f"❌ 不太對喔！平假名 **「 {target['平假名']} 」** 的正確讀音是"
+            f" **{target['讀音']}**（片假名 **{target['片假名']}**）。"
+        )
+      audio_ans = text_to_speech_bytes(target["平假名"])
+      if audio_ans:
+        st.audio(audio_ans, format="audio/mp3")
+
+    if st.button("➡️ 下一題", key="btn_next_kana_quiz"):
+      st.session_state.kana_quiz_seed += 1
+      st.rerun()
